@@ -95,38 +95,69 @@ http://<tailnet-hostname>:3000     # e.g. http://dash/ if you name the Pi "dash"
 ```
 No nginx vhost or TLS needed for private access.
 
-### 4. Fill in `service-urls.config.json` on the Pi
-`service-urls.config.json` lives in the dashboard build context. After deploy it
-is baked into the image via `CONFIG_DIR=/app`. Edit the source file in the repo
-(or mount it as a volume) to point each service at its Tailscale hostname:
+### 4. Expose the other services on the tailnet (port-per-service)
+MagicDNS resolves `bastion` but **not** subdomains like `cloud.bastion`, so
+per-service hostnames need a paid domain. Instead, publish each service's port
+on the Pi's Tailscale IP and reach it at `http://bastion:<port>`:
+
+| Service | URL | Container port |
+|---|---|---|
+| Nextcloud | `http://bastion:8080` | 80 |
+| n8n | `http://bastion:5678` | 5678 |
+| Vaultwarden | `http://bastion:8081` | 80 |
+| FreshRSS | `http://bastion:8082` | 80 |
+| Portainer | `https://bastion:9443` | 9443 (self-signed) |
+| htop-web | `http://bastion:7681` | 7681 |
+| Dashboard | `http://bastion:3000` | 3000 |
+
+Each needs a `ports:` mapping bound to the Tailscale IP, e.g.:
+```yaml
+  nextcloud:
+    ports:
+      - "100.122.179.111:8080:80"
+```
+Per-service config required for correct URLs over the tailnet:
+- **Nextcloud**: `trusted_domains` must include `bastion` / `bastion:8080`; set
+  `overwritehost=bastion:8080` and `overwriteprotocol=http` (via
+  `docker exec -u www-data bastion-nextcloud php occ config:system:set ...`).
+- **Vaultwarden**: `DOMAIN=http://bastion:8081`.
+- **n8n**: `N8N_HOST=0.0.0.0` (already set).
+
+### 5. Fill in `service-urls.config.json` on the Pi
+The dashboard's service-card links come from `service-urls.config.json`. In
+production it is baked into the image at `CONFIG_DIR=/app`, but on the Pi it is
+also **mounted** as a volume so edits take effect without a rebuild:
+```
+~/docker-hub/data/dashboard/service-urls.config.json
+```
+Point each service at its tailnet URL (keyed by container name), e.g.:
 ```json
 {
   "serviceUrls": {
-    "bastion-nextcloud": "http://nextcloud/",
-    "bastion-n8n": "http://n8n/",
-    "bastion-vaultwarden": "http://pass/",
-    "bastion-freshrss": "http://rss/",
-    "bastion-portainer": "http://portainer/",
-    "bastion-htop-web": "http://status/"
+    "bastion-nextcloud": "http://bastion:8080",
+    "bastion-n8n": "http://bastion:5678",
+    "bastion-vaultwarden": "http://bastion:8081",
+    "bastion-freshrss": "http://bastion:8082",
+    "bastion-portainer": "https://bastion:9443",
+    "bastion-htop-web": "http://bastion:7681"
   }
 }
 ```
-The exact names depend on what MagicDNS names you assign. Leave entries out to
-hide a card's link.
+Leave entries out to hide a card's link.
 
-### 5. Optional: tighten CORS
+### 6. Optional: tighten CORS
 Set `DASHBOARD_ORIGINS` in `~/docker-hub/.env` to explicitly allow the origin(s)
 you use (the UI and API share port 3000, so this is usually unnecessary):
 ```
 DASHBOARD_ORIGINS=http://dash/
 ```
 
-### 6. Deploy
+### 7. Deploy
 ```bash
 docker compose up -d --build bastion-dashboard
 ```
 
-### 7. Clean up the now-unneeded pieces (only after the tailnet works)
+### 8. Clean up the now-unneeded pieces (only after the tailnet works)
 - Remove the **Cloudflare Tunnel** `bastion-tunnel` service from docker-compose.
 - Remove/disable the **certbot** renewal cron and the `cert-renewal` automation job.
 - Remove the dead `*.bastionreda.online` nginx vhosts (or keep them behind the
