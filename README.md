@@ -11,6 +11,12 @@ Uses:
 - ./nginx/conf.d for per-service vhosts
 - ./nginx/ssl and /etc/letsencrypt for certs
 
+> **Note:** the public `*.bastionreda.online` domain lapsed. Remote access is
+> being migrated to a private **Tailscale** mesh VPN (no domain, no open ports).
+> The dashboard is now domain-independent — service links and CORS come from
+> `service-urls.config.json` and `DASHBOARD_ORIGINS`, not hardcoded hostnames.
+> See [`docs/remote-access.md`](docs/remote-access.md) for the migration plan.
+
 ## User-facing apps
 
 - Nextcloud (bastion-nextcloud): personal file cloud + apps

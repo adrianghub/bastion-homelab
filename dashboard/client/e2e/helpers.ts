@@ -78,6 +78,17 @@ export async function mockApi(page: Page) {
   )
 
   await page.route('/api/incidents', (route) => route.fulfill({ json: [] }))
+
+  await page.route('/api/config', (route) =>
+    route.fulfill({
+      json: {
+        serviceUrls: {
+          'bastion-nextcloud': 'http://nextcloud/',
+          'bastion-n8n': 'http://n8n/',
+        },
+      },
+    })
+  )
 }
 
 /** Store the test auth token in localStorage before navigation */

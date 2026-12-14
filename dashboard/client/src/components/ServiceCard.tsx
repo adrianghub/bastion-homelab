@@ -1,18 +1,9 @@
 import { useState } from 'react'
 import { Play, Square, RotateCcw, ExternalLink } from 'lucide-react'
-import type { Container } from '../api/client'
+import type { Container, ServiceUrlMap } from '../api/client'
 import { api } from '../api/client'
 import ConfirmDialog from './ConfirmDialog'
 import { useToast } from './Toast'
-
-const SERVICE_URLS: Record<string, string> = {
-  'bastion-nextcloud': 'https://cloud.bastionreda.online',
-  'bastion-n8n': 'https://n8n.bastionreda.online',
-  'bastion-vaultwarden': 'https://pass.bastionreda.online',
-  'bastion-freshrss': 'https://rss.bastionreda.online',
-  'bastion-portainer': 'https://portainer.bastionreda.online',
-  'bastion-htop-web': 'https://status.bastionreda.online',
-}
 
 function StatusDot({ state }: { state: string }) {
   const color =
@@ -41,15 +32,16 @@ function sinceTime(isoDate: string): string {
 interface ServiceCardProps {
   container: Container
   onRefresh: () => void
+  serviceUrls?: ServiceUrlMap
 }
 
 type Confirm = { action: 'stop' | 'restart' } | null
 
-export default function ServiceCard({ container, onRefresh }: ServiceCardProps) {
+export default function ServiceCard({ container, onRefresh, serviceUrls }: ServiceCardProps) {
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<Confirm>(null)
   const { addToast } = useToast()
-  const url = SERVICE_URLS[container.name]
+  const url = serviceUrls?.[container.name]
   const isRunning = container.state === 'running'
   const restartCount = container.restartCount ?? 0
   const restartBadgeColor =

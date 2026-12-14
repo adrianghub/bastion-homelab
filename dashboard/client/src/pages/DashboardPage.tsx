@@ -1,10 +1,19 @@
-import { api, type Container, type SystemStats } from '../api/client'
+import { useEffect, useState } from 'react'
+import { api, getConfig, type Container, type ServiceUrlMap, type SystemStats } from '../api/client'
 import { usePolling } from '../hooks/usePolling'
 import ServiceCard from '../components/ServiceCard'
 import SystemGauge from '../components/SystemGauge'
 import { RefreshCw, AlertCircle } from 'lucide-react'
 
 export default function DashboardPage() {
+  const [serviceUrls, setServiceUrls] = useState<ServiceUrlMap>({})
+
+  useEffect(() => {
+    getConfig()
+      .then((cfg) => setServiceUrls(cfg.serviceUrls))
+      .catch(() => setServiceUrls({})) // no links when config is unavailable
+  }, [])
+
   const {
     data: containers,
     error: containersErr,
@@ -66,7 +75,7 @@ export default function DashboardPage() {
       {containers && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
           {containers.map((c) => (
-            <ServiceCard key={c.id} container={c} onRefresh={refreshContainers} />
+            <ServiceCard key={c.id} container={c} onRefresh={refreshContainers} serviceUrls={serviceUrls} />
           ))}
         </div>
       )}

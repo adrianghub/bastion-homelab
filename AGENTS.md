@@ -68,6 +68,7 @@ dashboard/
 │   │   ├── system.ts          # GET /api/system
 │   │   ├── logs.ts            # GET /api/logs/:source (SSE)
 │   │   ├── backup.ts          # GET /api/backup/status
+│   │   ├── config.ts          # GET /api/config (service URLs, not hardcoded)
 │   │   ├── automation.ts      # GET /api/automation (hardcoded schedule + warnings)
 │   │   └── actions.ts         # POST /api/actions/:name (strict whitelist)
 │   └── services/
@@ -75,6 +76,7 @@ dashboard/
 │       └── system.ts          # systeminformation wrapper
 ├── Dockerfile                 # multi-stage build (client → server → runtime)
 ├── package.json               # npm workspaces root
+├── service-urls.config.json   # service card "open" links (keyed by container name)
 └── .env.example
 ```
 
@@ -115,6 +117,8 @@ bastion-dashboard:
   pid: "host"                   # required — systeminformation reads host /proc via pid namespace
   networks:
     - bastion-net
+  ports:
+    - "100.122.179.111:3000:3000"   # bind to the Pi's Tailscale IP so the UI is reachable over the tailnet
   volumes:
     - /var/run/docker.sock:/var/run/docker.sock
     - /home/adrianzinko/docker-hub:/docker-hub:ro
@@ -127,6 +131,8 @@ bastion-dashboard:
 ```
 
 > **Note**: `pid: "host"` is required. Without it, `systeminformation` reads namespaced container stats, not the host. Do not replace it with `/proc` volume mounts — that does not work for this library.
+
+> **Note**: the `ports` mapping binds port 3000 to the Pi's **Tailscale IP only** (get it with `tailscale ip -4`). The dashboard publishes no ports otherwise — port 3000 was only reachable via the reverse proxy. Without this binding, `http://<tailnet-hostname>:3000` is not reachable over the tailnet. See `docs/remote-access.md`.
 
 ### nginx Vhost
 Standard pattern (HTTP redirect + HTTPS proxy). Dashboard is served on port 3000 — Fastify handles both static files and `/api/*` on the same port. No WebSocket needed (polling + SSE only).
@@ -141,6 +147,7 @@ POST /api/containers/:id/start|stop|restart → { ok: true }
 GET  /api/system                       → { cpu, mem, disk, temp }
 GET  /api/logs/:source?lines=&follow=  → SSE stream
 GET  /api/backup/status                → { lastRun, success, issues[] }
+GET  /api/config                       → { serviceUrls: Record<containerName, url> }
 GET  /api/automation                   → AutomationJob[]
 GET  /api/actions                      → string[] (whitelisted names)
 POST /api/actions/:name                → { ok, output }
