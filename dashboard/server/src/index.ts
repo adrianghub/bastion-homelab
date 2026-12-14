@@ -12,6 +12,7 @@ import { backupRoutes } from './routes/backup.js'
 import { automationRoutes } from './routes/automation.js'
 import { actionsRoutes } from './routes/actions.js'
 import { incidentsRoutes } from './routes/incidents.js'
+import { configRoutes } from './routes/config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -22,7 +23,9 @@ const app = Fastify({
 })
 
 await app.register(cors, {
-  origin: config.nodeEnv === 'development' ? true : 'https://dash.bastionreda.online',
+  // Allow the configured origins explicitly. When unset (private Tailscale
+  // setup where the API and UI share one origin), reflect the request origin.
+  origin: config.corsOrigins.length > 0 ? config.corsOrigins : true,
   credentials: true,
 })
 
@@ -34,6 +37,7 @@ await app.register(backupRoutes)
 await app.register(automationRoutes)
 await app.register(actionsRoutes)
 await app.register(incidentsRoutes)
+await app.register(configRoutes)
 
 // Serve static frontend (production only)
 const publicDir = join(__dirname, '../public')

@@ -28,12 +28,12 @@
   },
   {
     "id": "cert-renewal",
-    "name": "Cert renewal",
+    "name": "Cert renewal (deprecated)",
     "cron": "0 4 1 * *",
     "schedule": "1st of month, 04:00",
-    "description": "Renew wildcard *.bastionreda.online via Certbot DNS-01/Cloudflare",
+    "description": "Wildcard *.bastionreda.online cert via Certbot DNS-01/Cloudflare — PAUSED: domain lapsed; remove cron entry once Tailscale-only access is confirmed",
     "mechanism": "crontab → certbot renew",
-    "status": "ok"
+    "status": "warning"
   },
   {
     "id": "nextcloud-cron",

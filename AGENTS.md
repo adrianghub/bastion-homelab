@@ -68,6 +68,7 @@ dashboard/
 │   │   ├── system.ts          # GET /api/system
 │   │   ├── logs.ts            # GET /api/logs/:source (SSE)
 │   │   ├── backup.ts          # GET /api/backup/status
+│   │   ├── config.ts          # GET /api/config (service URLs, not hardcoded)
 │   │   ├── automation.ts      # GET /api/automation (hardcoded schedule + warnings)
 │   │   └── actions.ts         # POST /api/actions/:name (strict whitelist)
 │   └── services/
@@ -75,6 +76,7 @@ dashboard/
 │       └── system.ts          # systeminformation wrapper
 ├── Dockerfile                 # multi-stage build (client → server → runtime)
 ├── package.json               # npm workspaces root
+├── service-urls.config.json   # service card "open" links (keyed by container name)
 └── .env.example
 ```
 
@@ -141,6 +143,7 @@ POST /api/containers/:id/start|stop|restart → { ok: true }
 GET  /api/system                       → { cpu, mem, disk, temp }
 GET  /api/logs/:source?lines=&follow=  → SSE stream
 GET  /api/backup/status                → { lastRun, success, issues[] }
+GET  /api/config                       → { serviceUrls: Record<containerName, url> }
 GET  /api/automation                   → AutomationJob[]
 GET  /api/actions                      → string[] (whitelisted names)
 POST /api/actions/:name                → { ok, output }

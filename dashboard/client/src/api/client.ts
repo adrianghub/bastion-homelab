@@ -50,6 +50,18 @@ export const api = {
 }
 
 // Types shared between client and server
+export interface ServiceUrlMap {
+  [containerName: string]: string
+}
+
+export interface DashboardConfig {
+  serviceUrls: ServiceUrlMap
+}
+
+export async function getConfig(): Promise<DashboardConfig> {
+  return request<DashboardConfig>('/api/config')
+}
+
 export interface Container {
   id: string
   name: string
