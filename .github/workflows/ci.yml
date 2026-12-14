@@ -12,7 +12,7 @@ env:
 jobs:
   typecheck-and-test:
     name: Typecheck & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dashboard
@@ -37,7 +37,7 @@ jobs:
 
   e2e:
     name: E2E tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: typecheck-and-test
     defaults:
       run:
@@ -66,7 +66,7 @@ jobs:
 
   docker-build:
     name: Docker build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: typecheck-and-test
 
     steps:
