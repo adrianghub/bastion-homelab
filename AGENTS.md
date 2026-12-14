@@ -117,6 +117,8 @@ bastion-dashboard:
   pid: "host"                   # required — systeminformation reads host /proc via pid namespace
   networks:
     - bastion-net
+  ports:
+    - "100.122.179.111:3000:3000"   # bind to the Pi's Tailscale IP so the UI is reachable over the tailnet
   volumes:
     - /var/run/docker.sock:/var/run/docker.sock
     - /home/adrianzinko/docker-hub:/docker-hub:ro
@@ -129,6 +131,8 @@ bastion-dashboard:
 ```
 
 > **Note**: `pid: "host"` is required. Without it, `systeminformation` reads namespaced container stats, not the host. Do not replace it with `/proc` volume mounts — that does not work for this library.
+
+> **Note**: the `ports` mapping binds port 3000 to the Pi's **Tailscale IP only** (get it with `tailscale ip -4`). The dashboard publishes no ports otherwise — port 3000 was only reachable via the reverse proxy. Without this binding, `http://<tailnet-hostname>:3000` is not reachable over the tailnet. See `docs/remote-access.md`.
 
 ### nginx Vhost
 Standard pattern (HTTP redirect + HTTPS proxy). Dashboard is served on port 3000 — Fastify handles both static files and `/api/*` on the same port. No WebSocket needed (polling + SSE only).

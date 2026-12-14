@@ -67,16 +67,35 @@ sudo tailscale up          # log in, authenticate from any device
 # Both the Pi and your devices will appear in the admin console.
 ```
 
-### 2. Verify the dashboard is reachable over the tailnet
-The dashboard serves both the UI and `/api/*` on port 3000. From any device on
-the tailnet:
+### 2. Publish the dashboard port on the Tailscale address (prerequisite)
+The dashboard is attached to `bastion-net` with **no published ports** — port
+3000 is reachable only by the reverse proxy, not through the Pi's Tailscale
+address. Installing Tailscale on the host alone does **not** expose it. Add a
+`ports` mapping to the `bastion-dashboard` service, bound to the Pi's Tailscale
+IP:
+```yaml
+services:
+  bastion-dashboard:
+    # ...existing keys...
+    ports:
+      - "100.122.179.111:3000:3000"   # bind to the Pi's Tailscale IP only
+```
+Apply it: `docker compose up -d bastion-dashboard`.
+
+> Get the Pi's Tailscale IP with `tailscale ip -4`. Binding to the Tailscale IP
+> (instead of `0.0.0.0`) keeps the port off the rest of the LAN. Prefer not to
+> publish ports? Use a tailnet-facing proxy instead, e.g. Tailscale Serve:
+> `tailscale serve --bg --set-path=/ 3000`.
+
+### 3. Verify the dashboard is reachable over the tailnet
+The dashboard serves both the UI and `/api/*` on port 3000. Once the port is
+published (step 2), from any device on the tailnet:
 ```
 http://<tailnet-hostname>:3000     # e.g. http://dash/ if you name the Pi "dash"
 ```
-No nginx vhost or TLS needed for private access. If nginx still proxies port 3000,
-you can reach it via the Pi's Tailscale IP too.
+No nginx vhost or TLS needed for private access.
 
-### 3. Fill in `service-urls.config.json` on the Pi
+### 4. Fill in `service-urls.config.json` on the Pi
 `service-urls.config.json` lives in the dashboard build context. After deploy it
 is baked into the image via `CONFIG_DIR=/app`. Edit the source file in the repo
 (or mount it as a volume) to point each service at its Tailscale hostname:
@@ -95,19 +114,19 @@ is baked into the image via `CONFIG_DIR=/app`. Edit the source file in the repo
 The exact names depend on what MagicDNS names you assign. Leave entries out to
 hide a card's link.
 
-### 4. Optional: tighten CORS
+### 5. Optional: tighten CORS
 Set `DASHBOARD_ORIGINS` in `~/docker-hub/.env` to explicitly allow the origin(s)
 you use (the UI and API share port 3000, so this is usually unnecessary):
 ```
 DASHBOARD_ORIGINS=http://dash/
 ```
 
-### 5. Deploy
+### 6. Deploy
 ```bash
 docker compose up -d --build bastion-dashboard
 ```
 
-### 6. Clean up the now-unneeded pieces (only after the tailnet works)
+### 7. Clean up the now-unneeded pieces (only after the tailnet works)
 - Remove the **Cloudflare Tunnel** `bastion-tunnel` service from docker-compose.
 - Remove/disable the **certbot** renewal cron and the `cert-renewal` automation job.
 - Remove the dead `*.bastionreda.online` nginx vhosts (or keep them behind the
