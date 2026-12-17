@@ -1,10 +1,10 @@
 {
   "serviceUrls": {
-    "bastion-nextcloud": "http://bastion:8080",
+    "bastion-nextcloud": "https://bastion.tail7ed027.ts.net:9448",
     "bastion-n8n": "https://bastion.tail7ed027.ts.net:9445",
     "bastion-vaultwarden": "https://bastion.tail7ed027.ts.net:9444",
-    "bastion-freshrss": "http://bastion:8082",
-    "bastion-portainer": "https://bastion:9443",
-    "bastion-htop-web": "http://bastion:7681"
+    "bastion-freshrss": "https://bastion.tail7ed027.ts.net:9449",
+    "bastion-portainer": "https://bastion.tail7ed027.ts.net:9450",
+    "bastion-htop-web": "https://bastion.tail7ed027.ts.net:9447"
   }
 }
