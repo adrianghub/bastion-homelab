@@ -1,8 +1,8 @@
 {
   "serviceUrls": {
     "bastion-nextcloud": "http://bastion:8080",
-    "bastion-n8n": "http://bastion:5678",
-    "bastion-vaultwarden": "http://bastion:8081",
+    "bastion-n8n": "https://bastion.tail7ed027.ts.net:9445",
+    "bastion-vaultwarden": "https://bastion.tail7ed027.ts.net:9444",
     "bastion-freshrss": "http://bastion:8082",
     "bastion-portainer": "https://bastion:9443",
     "bastion-htop-web": "http://bastion:7681"
