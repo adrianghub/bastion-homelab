@@ -181,48 +181,24 @@ docker compose up -d --build bastion-dashboard
 - Remove the dead `*.bastionreda.online` nginx vhosts (or keep them behind the
   tailnet; they won't resolve publicly anyway).
 
-### 9. Single sign-on with Authelia
-All services are consolidated under one hostname — `bastion.tail7ed027.ts.net`
-(the device cert is valid on any port) — and gated behind **Authelia** (SSO) in
-front of the nginx proxy. Log in once at the Authelia portal and every service
-is unlocked.
+### 9. Access model (simplified)
+For a single-user homelab over a private Tailscale mesh, an SSO layer was
+over-engineering and made access *harder* (a login before each app's own login),
+so **Authelia was removed**. The model is now:
 
-| Endpoint | Service |
-|---|---|
-| `https://bastion.tail7ed027.ts.net:9446` | **Authelia** login portal |
-| `:9444` | Vaultwarden |
-| `:9445` | n8n |
-| `:9447` | htop-web |
-| `:9448` | Nextcloud |
-| `:9449` | FreshRSS |
-| `:9450` | Portainer |
-| `:3000` (dashboard) | Bastion dashboard |
+- **The dashboard is the launcher.** Open `http://bastion:3000` and click a
+  service card — it opens that service directly.
+- Each service keeps its **own single login** (Nextcloud, Vaultwarden master
+  password, etc.).
+- Store all credentials in **Vaultwarden** (self-hosted Bitwarden).
+- **HTTPS + cert renewal** stays: services are on `bastion.tail7ed027.ts.net`
+  with trusted Tailscale certs (needed for Vaultwarden's web vault), automated
+  by the `tailscale-cert-renew` timer.
 
-How it works:
-- **Authelia** runs as a container on the internal `bastion-net` network (no
-  published port). Its config lives at `~/docker-hub/data/authelia/`
-  (`configuration.yml` + `users.yml`).
-- nginx exposes the Authelia portal on `:9446` and, for each protected service,
-  adds an `auth_request` gate. A reusable snippet `nginx/conf.d/authelia-auth.inc`
-  is `include`d in each service's vhost (it proxies to Authelia's
-  `/api/authz/auth-request` and redirects unauthenticated users to the portal,
-  preserving the original `:port` in the return URL).
-- The **session cookie** is scoped to `bastion.tail7ed027.ts.net`, so a single
-  login (optionally with 2FA) covers all ports of that hostname.
-- Per-app auth still applies where apps have their own accounts (e.g. Nextcloud
-  shows its own login after the Authelia gate).
+> If the homelab is ever shared or exposed publicly, revisit SSO then — but for
+> private tailnet access it's unnecessary friction.
 
-Setup notes:
-- Users are defined in `data/authelia/users.yml` with Argon2id password hashes
-  (generate with `docker run --rm authelia/authelia authelia crypto hash
-  generate argon2`). Secrets (`jwt_secret`, `session.secret`,
-  `storage.encryption_key`) must match across `configuration.yml`.
-- Authelia's `access_control` default policy is `deny`, with a **`two_factor`**
-  rule for `bastion.tail7ed027.ts.net` — password **plus** a TOTP/WebAuthn
-  second factor. The user's TOTP secret was generated with
-  `docker exec bastion-authelia authelia storage user totp generate adrianzinko
-  --config /config/configuration.yml`; add it to an authenticator app to get
-  login codes.
+See `docs/cheatsheet.md` for the quick reference.
 
 ---
 
