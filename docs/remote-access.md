@@ -217,9 +217,12 @@ Setup notes:
   (generate with `docker run --rm authelia/authelia authelia crypto hash
   generate argon2`). Secrets (`jwt_secret`, `session.secret`,
   `storage.encryption_key`) must match across `configuration.yml`.
-- Authelia's `access_control` default policy is `deny`, with a
-  `one_factor` rule for `bastion.tail7ed027.ts.net`. Add `two_factor` to require
-  a TOTP/WebAuthn second factor.
+- Authelia's `access_control` default policy is `deny`, with a **`two_factor`**
+  rule for `bastion.tail7ed027.ts.net` — password **plus** a TOTP/WebAuthn
+  second factor. The user's TOTP secret was generated with
+  `docker exec bastion-authelia authelia storage user totp generate adrianzinko
+  --config /config/configuration.yml`; add it to an authenticator app to get
+  login codes.
 
 ---
 
