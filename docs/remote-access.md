@@ -95,42 +95,110 @@ http://<tailnet-hostname>:3000     # e.g. http://dash/ if you name the Pi "dash"
 ```
 No nginx vhost or TLS needed for private access.
 
-### 4. Fill in `service-urls.config.json` on the Pi
-`service-urls.config.json` lives in the dashboard build context. After deploy it
-is baked into the image via `CONFIG_DIR=/app`. Edit the source file in the repo
-(or mount it as a volume) to point each service at its Tailscale hostname:
+### 4. Expose the other services on the tailnet (port-per-service)
+MagicDNS resolves `bastion` but **not** subdomains like `cloud.bastion`, so
+per-service hostnames need a paid domain. Instead, publish each service's port
+on the Pi's Tailscale IP and reach it at `http://bastion:<port>`:
+
+| Service | URL | Container port |
+|---|---|---|
+| Nextcloud | `http://bastion:8080` | 80 |
+| n8n | `https://bastion.tail7ed027.ts.net:9445` | 5678 |
+| Vaultwarden | `https://bastion.tail7ed027.ts.net:9444` | 80 |
+| FreshRSS | `http://bastion:8082` | 80 |
+| Portainer | `https://bastion:9443` | 9443 (self-signed) |
+| htop-web | `http://bastion:7681` | 7681 |
+| Dashboard | `http://bastion:3000` | 3000 |
+
+#### HTTPS requirement for Vaultwarden (and n8n)
+Plain `http://bastion:8081` is **not a browser secure context** (neither HTTPS nor
+localhost). Vaultwarden's web vault uses the Web Crypto API, which only runs in a
+secure context — so users can't unlock their vault over plain HTTP, and a
+self-signed cert does **not** count (browsers treat it as untrusted). Vaultwarden
+must be served over trusted HTTPS.
+
+The no-cost way to get a browser-trusted cert is **Tailscale HTTPS** (it issues
+real certs for your tailnet's `*.ts.net` names):
+1. Enable it in the Tailscale admin console → DNS → **HTTPS certificates**.
+2. On the Pi: `sudo tailscale cert bastion.tail7ed027.ts.net` → writes
+   `bastion.tail7ed027.ts.net.crt/.key`.
+3. Terminate TLS in the existing **nginx** proxy on dedicated tailnet ports, using
+   that cert, and proxy to the backend. This is how Vaultwarden (`:9444`) and
+   n8n (`:9445`) are served. Add the cert dir to the proxy's volumes and a
+   `ports:` mapping bound to the Tailscale IP for each HTTPS port.
+
+> Note: any `*.ts.net` hostname you get a cert for is published in a public
+> certificate-transparency log. The cert is valid ~90 days — renew with
+> `sudo tailscale cert ...` (e.g. via a cron/Timer) and reload nginx.
+
+Per-service config required for correct URLs over the tailnet:
+- **Vaultwarden**: `DOMAIN=https://bastion.tail7ed027.ts.net:9444`.
+- **n8n**: `N8N_HOST=bastion.tail7ed027.ts.net`, `N8N_PROTOCOL=https`,
+  `N8N_PORT=9445`, `N8N_SECURE_COOKIE=true`. (Over plain HTTP, login also
+  requires `N8N_SECURE_COOKIE=false` — HTTPS makes that unnecessary.)
+- **Nextcloud**: `trusted_domains` must include `bastion` / `bastion:8080`; set
+  `overwritehost=bastion:8080` and `overwriteprotocol=http` (via
+  `docker exec -u www-data bastion-nextcloud php occ config:system:set ...`).
+  (Nextcloud can be moved to HTTPS the same way if desired.)
+
+### 5. Fill in `service-urls.config.json` on the Pi
+The dashboard's service-card links come from `service-urls.config.json`. In
+production it is baked into the image at `CONFIG_DIR=/app`, but on the Pi it is
+also **mounted** as a volume so edits take effect without a rebuild:
+```
+~/docker-hub/data/dashboard/service-urls.config.json
+```
+Point each service at its tailnet URL (keyed by container name), e.g.:
 ```json
 {
   "serviceUrls": {
-    "bastion-nextcloud": "http://nextcloud/",
-    "bastion-n8n": "http://n8n/",
-    "bastion-vaultwarden": "http://pass/",
-    "bastion-freshrss": "http://rss/",
-    "bastion-portainer": "http://portainer/",
-    "bastion-htop-web": "http://status/"
+    "bastion-nextcloud": "http://bastion:8080",
+    "bastion-n8n": "https://bastion.tail7ed027.ts.net:9445",
+    "bastion-vaultwarden": "https://bastion.tail7ed027.ts.net:9444",
+    "bastion-freshrss": "http://bastion:8082",
+    "bastion-portainer": "https://bastion:9443",
+    "bastion-htop-web": "http://bastion:7681"
   }
 }
 ```
-The exact names depend on what MagicDNS names you assign. Leave entries out to
-hide a card's link.
+Leave entries out to hide a card's link.
 
-### 5. Optional: tighten CORS
+### 6. Optional: tighten CORS
 Set `DASHBOARD_ORIGINS` in `~/docker-hub/.env` to explicitly allow the origin(s)
 you use (the UI and API share port 3000, so this is usually unnecessary):
 ```
 DASHBOARD_ORIGINS=http://dash/
 ```
 
-### 6. Deploy
+### 7. Deploy
 ```bash
 docker compose up -d --build bastion-dashboard
 ```
 
-### 7. Clean up the now-unneeded pieces (only after the tailnet works)
+### 8. Clean up the now-unneeded pieces (only after the tailnet works)
 - Remove the **Cloudflare Tunnel** `bastion-tunnel` service from docker-compose.
 - Remove/disable the **certbot** renewal cron and the `cert-renewal` automation job.
 - Remove the dead `*.bastionreda.online` nginx vhosts (or keep them behind the
   tailnet; they won't resolve publicly anyway).
+
+### 9. Access model (simplified)
+For a single-user homelab over a private Tailscale mesh, an SSO layer was
+over-engineering and made access *harder* (a login before each app's own login),
+so **Authelia was removed**. The model is now:
+
+- **The dashboard is the launcher.** Open `http://bastion:3000` and click a
+  service card — it opens that service directly.
+- Each service keeps its **own single login** (Nextcloud, Vaultwarden master
+  password, etc.).
+- Store all credentials in **Vaultwarden** (self-hosted Bitwarden).
+- **HTTPS + cert renewal** stays: services are on `bastion.tail7ed027.ts.net`
+  with trusted Tailscale certs (needed for Vaultwarden's web vault), automated
+  by the `tailscale-cert-renew` timer.
+
+> If the homelab is ever shared or exposed publicly, revisit SSO then — but for
+> private tailnet access it's unnecessary friction.
+
+See `docs/cheatsheet.md` for the quick reference.
 
 ---
 
